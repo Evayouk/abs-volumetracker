@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Abstract Volume Tracker</title>
+  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&family=Geist:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    [data-theme="dark"] {
+      --bg: #060d06;
+      --bg2: #0b140b;
+      --bg3: #111a11;
+      --bg4: #172017;
+      --border: rgba(45,220,90,0.1);
+      --border2: rgba(45,220,90,0.25);
+      --text: #dff5df;
+      --text2: #5db86d;
+      --text3: #386838;
+      --accent: #2ddc5a;
+      --accent-dim: rgba(45,220,90,0.1);
+      --accent-border: rgba(45,220,90,0.3);
+      --danger: #ff5555;
+      --danger-bg: rgba(255,85,85,0.08);
+      --wave-color: #1a4a1a;
+      --wave-opacity: 1;
+      --shadow: rgba(0,0,0,0.5);
+    }
+    [data-theme="light"] {
+      --bg: #f2fbf2;
+      --bg2: #ffffff;
+      --bg3: #e5f5e5;
+      --bg4: #d5ecd5;
+      --border: rgba(20,150,50,0.15);
+      --border2: rgba(20,150,50,0.3);
+      --text: #0a220a;
+      --text2: #1e7a34;
+      --text3: #5aa06a;
+      --accent: #16a035;
+      --accent-dim: rgba(22,160,53,0.08);
+      --accent-border: rgba(22,160,53,0.3);
+      --danger: #cc2222;
+      --danger-bg: rgba(200,40,40,0.06);
+      --wave-color: #a8dba8;
+      --wave-opacity: 0.5;
+      --shadow: rgba(0,0,0,0.1);
+    }
+
+    html { scroll-behavior: smooth; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Geist', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transition: background 0.3s, color 0.3s;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    /* Wave background */
+    .wave-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+      opacity: var(--wave-opacity);
+    }
+
+    /* Grid */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(45,220,90,0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(45,220,90,0.035) 1px, transparent 1px);
+      background-size: 44px 44px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Theme toggle */
+    .theme-toggle {
+      position: fixed;
+      top: 1.25rem;
+      right: 1.25rem;
+      z-index: 200;
+      background: var(--bg2);
+      border: 1px solid var(--border2);
+      border-radius: 100px;
+      padding: 7px 14px 7px 10px;
+      font-family: 'Geist', sans-serif;
+      font-size: 12px;
+      color: var(--text2);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s;
+      box-shadow: 0 2px 12px var(--shadow);
+    }
+    .theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
+
+    .page {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 580px;
+      padding: 3.5rem 1.5rem 8rem;
+    }
+
+    /* ── HEADER ── */
+    header { text-align: center; margin-bottom: 2.5rem; }
+
+    .abstract-logo {
+      display: inline-flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 1.75rem;
+    }
+
+    .logo-icon-box {
+      width: 56px;
+      height: 56px;
+      background: var(--accent);
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background 0.3s;
+    }
+
+    .logo-text-col { text-align: left; }
+    .logo-brand {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--text);
+      letter-spacing: -0.03em;
+      line-height: 1;
+    }
+    .logo-tagline {
+      font-size: 11px;
+      color: var(--text2);
+      margin-top: 3px;
+      letter-spacing: 0.04em;
+    }
+
+    h1 {
+      font-size: clamp(2rem, 5vw, 2.8rem);
+      font-weight: 700;
+      line-height: 1.05;
+      letter-spacing: -0.04em;
+      color: var(--text);
+      margin-bottom: 0.75rem;
+    }
+    h1 span { color: var(--accent); }
+    .tagline { font-size: 15px; color: var(--text2); line-height: 1.6; }
+
+    /* ── CARD ── */
+    .card {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.75rem;
+      margin-bottom: 1rem;
+      box-shadow: 0 4px 24px var(--shadow);
+      transition: background 0.3s, border-color 0.3s;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text3);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .input-wrap { position: relative; }
+    .input-icon {
+      position: absolute;
+      left: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 16px; height: 16px;
+      stroke: var(--text3);
+      fill: none;
+      stroke-width: 1.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      pointer-events: none;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-family: 'Geist Mono', monospace;
+      font-size: 13px;
+      padding: 12px 14px 12px 42px;
+      outline: none;
+      transition: border-color 0.2s, background 0.3s;
+    }
+    input[type="text"]::placeholder { color: var(--text3); }
+    input[type="text"]:focus { border-color: var(--accent); }
+
+    .period-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .period-btn {
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 0;
+      font-family: 'Geist', sans-serif;
+      font-size: 13px;
+      font-weight: 400;
+      color: var(--text2);
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.15s;
+    }
+    .period-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .period-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--bg);
+      font-weight: 600;
+    }
+
+    .run-btn {
+      width: 100%;
+      margin-top: 1.5rem;
+      padding: 14px;
+      background: var(--accent);
+      border: none;
+      border-radius: 10px;
+      font-family: 'Geist', sans-serif;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--bg);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      letter-spacing: -0.01em;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+    .run-btn:hover { opacity: 0.88; }
+    .run-btn:active { transform: scale(0.99); }
+    .run-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    /* ── ERROR ── */
+    .error-box {
+      display: none;
+      background: var(--danger-bg);
+      border: 1px solid rgba(255,85,85,0.25);
+      border-radius: 10px;
+      padding: 12px 16px;
+      font-size: 13px;
+      color: var(--danger);
+      margin-bottom: 1rem;
+      align-items: center;
+      gap: 8px;
+    }
+    .error-box.visible { display: flex; }
+
+    /* ── LOADING ── */
+    .loading-bar {
+      display: none;
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 2rem;
+      text-align: center;
+      margin-bottom: 1rem;
+      box-shadow: 0 4px 24px var(--shadow);
+    }
+    .loading-bar.visible { display: block; }
+    .spinner {
+      width: 36px; height: 36px;
+      border: 2px solid var(--border2);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      margin: 0 auto 1rem;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading-text { font-size: 13px; color: var(--text2); }
+    .loading-sub { font-size: 11px; color: var(--text3); margin-top: 6px; }
+    .progress-wrap { background: var(--bg3); border-radius: 100px; height: 3px; margin-top: 1rem; overflow: hidden; }
+    .progress-bar { height: 100%; background: var(--accent); border-radius: 100px; transition: width 0.4s ease; width: 0%; }
+
+    /* ── RESULTS ── */
+    .results { display: none; }
+    .results.visible { display: block; animation: fadeUp 0.35s ease both; }
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+    .metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 1rem; }
+    .metric {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.25rem;
+      box-shadow: 0 2px 12px var(--shadow);
+      transition: background 0.3s;
+    }
+    .metric-label { font-size: 11px; font-weight: 500; color: var(--text3); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 10px; }
+    .metric-value { font-size: 1.45rem; font-weight: 700; color: var(--text); letter-spacing: -0.03em; line-height: 1; }
+    .metric-value.accent { color: var(--accent); }
+    .metric-sub { font-size: 12px; color: var(--text3); margin-top: 6px; }
+
+    .detail-card {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      margin-bottom: 1rem;
+      box-shadow: 0 2px 12px var(--shadow);
+    }
+    .detail-header { padding: 12px 16px; border-bottom: 1px solid var(--border); }
+    .detail-label { font-size: 11px; font-weight: 500; color: var(--text3); text-transform: uppercase; letter-spacing: 0.08em; }
+    .breakdown-table { width: 100%; border-collapse: collapse; }
+    .breakdown-table td { padding: 10px 16px; font-size: 13px; border-bottom: 1px solid var(--border); }
+    .breakdown-table tr:last-child td { border-bottom: none; }
+    .breakdown-table td:first-child { color: var(--text2); }
+    .breakdown-table td:last-child { text-align: right; font-family: 'Geist Mono', monospace; color: var(--text); font-size: 12px; }
+    .breakdown-table td.hi { color: var(--accent); font-weight: 500; }
+    .breakdown-table .sec td {
+      background: var(--bg3);
+      color: var(--text3);
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 5px 16px;
+    }
+
+    /* ── FOOTER ── */
+    footer { text-align: center; margin-top: 2.5rem; font-size: 12px; color: var(--text3); line-height: 1.8; }
+    footer a { color: var(--text2); text-decoration: none; }
+    footer a:hover { color: var(--accent); }
+
+    /* ── TIP WIDGET ── */
+    .tip-widget {
+      position: fixed;
+      bottom: 1.5rem;
+      right: 1.5rem;
+      z-index: 100;
+      background: var(--bg2);
+      border: 1px solid var(--border2);
+      border-radius: 14px;
+      padding: 1rem 1.25rem 0.875rem;
+      max-width: 255px;
+      box-shadow: 0 4px 24px var(--shadow);
+      transition: background 0.3s;
+    }
+    .tip-close {
+      position: absolute; top: 8px; right: 10px;
+      background: none; border: none; color: var(--text3);
+      font-size: 18px; cursor: pointer; line-height: 1; padding: 2px 5px;
+    }
+    .tip-close:hover { color: var(--text2); }
+    .tip-title { font-size: 12px; color: var(--text2); margin-bottom: 8px; line-height: 1.5; padding-right: 16px; }
+    .tip-title strong { color: var(--text); display: block; margin-bottom: 2px; }
+    .tip-addr {
+      font-family: 'Geist Mono', monospace; font-size: 10px;
+      color: var(--text3); background: var(--bg3);
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 7px 10px; word-break: break-all; line-height: 1.6;
+      cursor: pointer; transition: all 0.15s; display: block; width: 100%; text-align: left;
+    }
+    .tip-addr:hover { border-color: var(--accent); color: var(--accent); }
+    .tip-hint { font-size: 10px; color: var(--text3); margin-top: 5px; text-align: center; display: block; }
+
+    .info-toggle {
+      width: 100%;
+      background: none;
+      border: 1px dashed var(--border2);
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-family: 'Geist', sans-serif;
+      font-size: 13px;
+      color: var(--text2);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 1rem;
+      transition: all 0.2s;
+    }
+    .info-toggle:hover { border-color: var(--accent); color: var(--accent); }
+    .info-toggle .arrow { transition: transform 0.2s; font-style: normal; }
+    .info-toggle.open .arrow { transform: rotate(180deg); }
+
+    .info-box {
+      display: none;
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.25rem 1.5rem;
+      margin-bottom: 1rem;
+      font-size: 13px;
+      line-height: 1.7;
+      color: var(--text2);
+    }
+    .info-box.visible { display: block; animation: fadeUp 0.2s ease both; }
+    .info-box h4 { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text3); margin: 0.75rem 0 0.4rem; }
+    .info-box h4:first-child { margin-top: 0; }
+    .info-box ul { padding-left: 1.2rem; }
+    .info-box ul li { margin-bottom: 4px; }
+    .info-box .yes { color: var(--accent); font-weight: 500; }
+    .info-box .no { color: var(--danger); font-weight: 500; }
+    .info-box .note { margin-top: 0.75rem; padding: 0.75rem 1rem; background: var(--bg3); border-radius: 8px; font-size: 12px; color: var(--text3); border-left: 3px solid var(--accent); }
+
+    @media (max-width: 520px) {
+      .period-grid { grid-template-columns: repeat(2, 1fr); }
+      .metrics { grid-template-columns: 1fr 1fr; }
+      .tip-widget { bottom: 1rem; right: 1rem; left: 1rem; max-width: none; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Wave background SVG -->
+<div class="wave-bg" aria-hidden="true">
+  <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+    <g fill="none" stroke="var(--wave-color)" stroke-width="1.5" opacity="0.6">
+      <path d="M-100,400 C100,300 200,500 400,380 C600,260 700,460 900,340 C1100,220 1200,420 1440,300"/>
+      <path d="M-100,430 C100,330 200,530 400,410 C600,290 700,490 900,370 C1100,250 1200,450 1440,330"/>
+      <path d="M-100,460 C100,360 200,560 400,440 C600,320 700,520 900,400 C1100,280 1200,480 1440,360"/>
+      <path d="M-100,350 C150,240 250,450 450,320 C650,190 750,400 950,270 C1150,140 1270,360 1440,240"/>
+      <path d="M-100,500 C80,390 180,590 380,460 C580,330 680,540 880,410 C1080,280 1200,500 1440,380"/>
+      <path d="M-100,270 C200,160 300,370 500,240 C700,110 820,330 1020,200 C1220,70 1340,290 1440,180"/>
+      <path d="M-100,550 C60,440 160,640 360,510 C560,380 660,590 860,460 C1060,330 1200,550 1440,430"/>
+      <path d="M-100,200 C250,90 350,300 550,170 C750,40 880,260 1080,130 C1280,0 1400,220 1540,100"/>
+      <path d="M300,320 C310,300 330,310 320,290 C340,280 350,300 360,285" stroke-width="2"/>
+      <path d="M700,280 C710,260 730,270 720,250 C740,240 750,260 760,245" stroke-width="2"/>
+      <path d="M1100,340 C1110,320 1130,330 1120,310 C1140,300 1150,320 1160,305" stroke-width="2"/>
+      <path d="M500,410 C510,390 530,400 520,380 C540,370 550,390 560,375" stroke-width="2"/>
+      <path d="M900,370 C910,350 930,360 920,340 C940,330 950,350 960,335" stroke-width="2"/>
+      <path d="M-100,600 C100,500 200,680 400,560 C600,440 700,620 900,500 C1100,380 1250,580 1440,480" opacity="0.4"/>
+      <path d="M-100,640 C120,540 220,720 420,600 C620,480 720,660 920,540 C1120,420 1260,620 1440,520" opacity="0.3"/>
+      <path d="M-100,150 C200,50 320,260 520,130 C720,0 860,220 1060,90 C1260,-40 1380,180 1540,60" opacity="0.4"/>
+    </g>
+    <circle cx="720" cy="350" r="280" fill="var(--accent)" opacity="0.015"/>
+    <circle cx="200" cy="600" r="180" fill="var(--accent)" opacity="0.01"/>
+    <circle cx="1240" cy="200" r="200" fill="var(--accent)" opacity="0.01"/>
+  </svg>
+</div>
+
+<!-- Theme toggle -->
+<button class="theme-toggle" onclick="toggleTheme()" id="themeBtn">
+  <span class="icon" id="themeIcon">☀️</span>
+  <span id="themeLabel">Light mode</span>
+</button>
+
+<div class="page">
+  <div style="text-align:center;margin-bottom:1.5rem;">
+    <p style="font-size:15px;color:var(--text2);">Tool created by <a href="https://x.com/Not_Evayouk" target="_blank" rel="noopener" style="color:var(--accent);text-decoration:none;font-weight:600;">Evayouk</a> — a community member, for the community 💚</p>
+  </div>
+  <header>
+    <div class="abstract-logo">
+      <div class="logo-icon-box">
+        <img src="data:image/png;base64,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" alt="Abstract Chain logo" style="width:56px;height:56px;border-radius:16px;display:block;" />
+      </div>
+      <div class="logo-text-col">
+        <div class="logo-brand">Abstract</div>
+        <div class="logo-tagline">Volume Tracker · Chain ID 2741</div>
+      </div>
+    </div>
+
+    <h1>Track your<br><span>onchain volume</span></h1>
+    <p class="tagline">Enter any wallet, pick a period,<br>and get your real volume instantly.</p>
+  </header>
+
+  <div class="error-box" id="errorBox">
+    <svg style="width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;flex-shrink:0" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+    <span id="errorMsg">Please enter a valid wallet address.</span>
+  </div>
+
+  <div class="card">
+    <label class="field-label" for="wallet">Wallet address</label>
+    <div class="input-wrap">
+      <svg class="input-icon" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
+      <input type="text" id="wallet" placeholder="0x..." autocomplete="off" spellcheck="false" />
+    </div>
+
+    <div style="margin-top:1.5rem">
+      <span class="field-label">Time period</span>
+      <div class="period-grid">
+        <button class="period-btn" data-days="7">7 days</button>
+        <button class="period-btn active" data-days="30">30 days</button>
+        <button class="period-btn" data-days="90">90 days</button>
+        <button class="period-btn" data-days="365">1 year</button>
+      </div>
+    </div>
+
+    <button class="info-toggle" id="infoToggle" onclick="toggleInfo()">
+      <span>📊 What does this tool measure?</span>
+      <span class="arrow">▼</span>
+    </button>
+
+    <div class="info-box" id="infoBox">
+      <h4>✅ Included in Total Volume</h4>
+      <ul>
+        <li><span class="yes">ETH sent directly</span> to wallets or contracts</li>
+        <li><span class="yes">ETH attached</span> to your transactions (deposits, mints, stakes)</li>
+        <li><span class="yes">Gas fees</span> paid on all your transactions</li>
+      </ul>
+
+      <h4>❌ Not included</h4>
+      <ul>
+        <li><span class="no">Token swaps</span> — ETH → token, token → token on DEXs</li>
+        <li><span class="no">ERC-20 transfers</span> — USDC, DEPTH, and other tokens</li>
+        <li><span class="no">Contract interactions</span> with 0 ETH value (claim, approve, bake...)</li>
+      </ul>
+
+      <div class="note">
+        ℹ️ When you swap tokens on a DEX, your transaction shows <strong>value = 0 ETH</strong> — the exchange happens inside the smart contract, invisible to a standard API.<br><br>
+        This tool is best used to track <strong>how much ETH you have directly moved onchain on Abstract</strong> — not your full DeFi activity.
+      </div>
+    </div>
+
+    <button class="run-btn" id="runBtn" onclick="startFetch()">
+      <svg style="width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      Check my volume
+    </button>
+  </div>
+
+  <div class="loading-bar" id="loadingBar">
+    <div class="spinner"></div>
+    <div class="loading-text" id="loadingText">Connecting to Abstract network...</div>
+    <div class="loading-sub" id="loadingSub">Please wait</div>
+    <div class="progress-wrap"><div class="progress-bar" id="progressBar"></div></div>
+  </div>
+
+  <div class="results" id="results">
+    <div class="metrics">
+      <div class="metric">
+        <div class="metric-label">Total volume</div>
+        <div class="metric-value accent" id="volEth">—</div>
+        <div class="metric-sub">normal txns (like Dune)</div>
+        <div id="volUsd" style="font-size:13px;color:var(--text2);margin-top:6px;"></div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Total txns</div>
+        <div class="metric-value" id="txCount">—</div>
+        <div class="metric-sub" id="periodLabel">last 30 days</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Gas fees</div>
+        <div class="metric-value" id="gasFees">—</div>
+        <div class="metric-sub">ETH spent</div>
+      </div>
+    </div>
+
+    <div class="detail-card">
+      <div class="detail-header">
+        <span class="detail-label">Full breakdown</span>
+      </div>
+      <table class="breakdown-table">
+        <tr class="sec"><td colspan="2">ETH volume</td></tr>
+        <tr><td>ETH sent — normal txns</td><td id="volSent" class="hi">—</td></tr>
+        <tr><td>ETH received</td><td id="volReceived">—</td></tr>
+        <tr><td>Gas fees paid</td><td id="gasTotal" class="hi">—</td></tr>
+
+        <tr class="sec"><td colspan="2">Transaction counts</td></tr>
+        <tr><td>Normal txns sent</td><td id="txNormalSent">—</td></tr>
+        <tr><td>Normal txns received</td><td id="txNormalRcv">—</td></tr>
+        <tr><td>Internal txns</td><td id="txInternal">—</td></tr>
+        <tr><td>Internal ETH moved (contracts)</td><td id="internalEthSent">—</td></tr>
+        <tr><td>Token transfers (ERC-20)</td><td id="txTokens">—</td></tr>
+        <tr><td>Failed / reverted txns</td><td id="txFailed" style="color:var(--danger)">—</td></tr>
+        <tr><td>Total successful</td><td id="txTotal" class="hi">—</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <footer>
+    Abstract Network · Chain ID 2741
+  </footer>
+</div>
+
+<!-- Tip widget -->
+<div class="tip-widget" id="tipWidget">
+  <p class="tip-title">
+    <strong>💚 Support the creator</strong>
+    <a href="https://x.com/Not_Evayouk" target="_blank" rel="noopener" style="color:var(--accent);text-decoration:none;font-weight:600;">@Evayouk</a><br>
+    Want to tip? Feel free to send here:
+  </p>
+  <button class="tip-addr" id="tipAddr" onclick="copyTip()">0xDdA88b48eC478308daDC3A5E28c6f619183e797f</button>
+  <span class="tip-hint" id="tipHint">click to copy · Abstract network</span>
+</div>
+
+<script>
+  const API_KEY  = '3K4UHNGYACRZJVCKNGWN2XCHAHTRC4ZKE4';
+  const CHAIN_ID = 2741;
+  const BASE     = 'https://api.etherscan.io/v2/api';
+  const RPC      = 'https://api.mainnet.abs.xyz';
+  const WEI      = 1e18;
+  const PAGE     = 10000;
+  const DELAY    = 220;
+
+  // Abstract L2 produces ~1 block per second (ZK rollup)
+  const BLOCK_TIME = 1;
+
+  let selectedDays = 30;
+
+  document.querySelectorAll('.period-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.period-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      selectedDays = parseInt(btn.dataset.days);
+    });
+  });
+  document.getElementById('wallet').addEventListener('keydown', e => { if (e.key === 'Enter') startFetch(); });
+
+  function toggleTheme() {
+    const html = document.documentElement;
+    const isDark = html.getAttribute('data-theme') === 'dark';
+    html.setAttribute('data-theme', isDark ? 'light' : 'dark');
+    document.getElementById('themeIcon').textContent  = isDark ? '🌙' : '☀️';
+    document.getElementById('themeLabel').textContent = isDark ? 'Dark mode' : 'Light mode';
+  }
+
+  const isValidAddr = a => /^0x[0-9a-fA-F]{40}$/.test(a);
+  const showError   = m => { document.getElementById('errorMsg').textContent = m; document.getElementById('errorBox').classList.add('visible'); };
+  const hideError   = () => document.getElementById('errorBox').classList.remove('visible');
+  const sleep       = ms => new Promise(r => setTimeout(r, ms));
+
+  function setProgress(pct, text, sub) {
+    if (pct  !== undefined) document.getElementById('progressBar').style.width = Math.min(pct, 99) + '%';
+    if (text !== undefined) document.getElementById('loadingText').textContent = text;
+    if (sub  !== undefined) document.getElementById('loadingSub').textContent  = sub;
+  }
+
+  async function apiCall(params) {
+    const qs  = new URLSearchParams({ chainid: CHAIN_ID, apikey: API_KEY, ...params });
+    const res = await fetch(`${BASE}?${qs}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  }
+
+  // Get the current block number — tries Abstract's native RPC first, then Etherscan proxy.
+  async function getCurrentBlock() {
+    try {
+      const res = await fetch(RPC, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_blockNumber', params: [] })
+      });
+      const data = await res.json();
+      if (data.result) {
+        const block = parseInt(data.result, 16);
+        if (block > 0) return block;
+      }
+    } catch(e) {}
+
+    try {
+      const res = await fetch(`${BASE}?chainid=${CHAIN_ID}&module=proxy&action=eth_blockNumber&apikey=${API_KEY}`);
+      const data = await res.json();
+      if (data.result) {
+        const block = parseInt(data.result, 16);
+        if (block > 0) return block;
+      }
+    } catch(e) {}
+
+    return null;
+  }
+
+  async function getBlockByTimestamp(ts, closest) {
+    // Try Etherscan's dedicated endpoint first
+    try {
+      const d = await apiCall({ module: 'block', action: 'getblocknobytime', timestamp: ts, closest });
+      if (d.status === '1' && d.result && parseInt(d.result) > 0) {
+        return parseInt(d.result);
+      }
+    } catch(e) {}
+
+    // Estimate from current block using real-time RPC data
+    try {
+      const currentBlock = await getCurrentBlock();
+      if (currentBlock && currentBlock > 0) {
+        const nowTs = Math.floor(Date.now() / 1000);
+        const diff  = nowTs - ts;
+        const estimated = currentBlock - Math.floor(diff / BLOCK_TIME);
+        return Math.max(1, estimated);
+      }
+    } catch(e) {}
+
+    return null;
+  }
+
+  async function fetchAllByAction(address, action, startBlock, endBlock, label, onProgress) {
+    let all = [], curStart = startBlock, batch = 0;
+    while (curStart <= endBlock) {
+      batch++;
+      if (onProgress) onProgress(all.length);
+      const d = await apiCall({ module: 'account', action, address, startblock: curStart, endblock: endBlock, page: 1, offset: PAGE, sort: 'asc' });
+      await sleep(150);
+      const rows = Array.isArray(d.result) ? d.result : [];
+      if (rows.length === 0) break;
+      all = all.concat(rows);
+      if (onProgress) onProgress(all.length);
+      if (rows.length < PAGE) break;
+      curStart = parseInt(rows[rows.length - 1].blockNumber) + 1;
+    }
+    return all;
+  }
+
+  async function startFetch() {
+    hideError();
+    const addr = document.getElementById('wallet').value.trim();
+    if (!addr)               { showError('Please enter a wallet address.'); return; }
+    if (!isValidAddr(addr))  { showError('Invalid address — must start with 0x followed by 40 hex characters.'); return; }
+
+    const btn = document.getElementById('runBtn');
+    btn.disabled = true;
+    btn.innerHTML = '⏳ Loading…';
+    document.getElementById('results').classList.remove('visible');
+    document.getElementById('loadingBar').classList.add('visible');
+    setProgress(3, 'Connecting to Abstract network…', 'Please wait');
+
+    try {
+      const nowTs    = Math.floor(Date.now() / 1000);
+      const startTs  = nowTs - selectedDays * 86400;
+
+      setProgress(5, 'Finding block range for selected period…', '');
+      const [startBlock, endBlock] = await Promise.all([
+        getBlockByTimestamp(startTs, 'after'),
+        getBlockByTimestamp(nowTs,   'before')
+      ]);
+      await sleep(DELAY);
+      if (!startBlock || !endBlock) throw new Error('Could not determine block range. Please try again.');
+
+      setProgress(15, 'Block range confirmed — fetching all data in parallel…',
+        `Blocks #${startBlock.toLocaleString()} → #${endBlock.toLocaleString()}`);
+
+      let normalCount = 0, internalCount = 0, tokenCount = 0;
+      const updateSub = () => {
+        document.getElementById('loadingSub').textContent =
+          `normal: ${normalCount.toLocaleString()} · internal: ${internalCount.toLocaleString()} · tokens: ${tokenCount.toLocaleString()}`;
+      };
+
+      const [normalTxs, internalTxs, tokenTxs] = await Promise.all([
+        fetchAllByAction(addr, 'txlist',         startBlock, endBlock, 'normal txns',    c => { normalCount   = c; updateSub(); }),
+        fetchAllByAction(addr, 'txlistinternal', startBlock, endBlock, 'internal txns',  c => { internalCount = c; updateSub(); }),
+        fetchAllByAction(addr, 'tokentx',        startBlock, endBlock, 'token transfers',c => { tokenCount   = c; updateSub(); }),
+      ]);
+
+      let ethPrice = 0;
+      try {
+        const pr = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=ethereum&vs_currencies=usd');
+        const pd = await pr.json();
+        ethPrice = pd?.ethereum?.usd || 0;
+      } catch(e) { ethPrice = 0; }
+
+      setProgress(92, 'Computing stats…',
+        `${(normalTxs.length + internalTxs.length + tokenTxs.length).toLocaleString()} total records`);
+
+      const addrLow = addr.toLowerCase();
+      let ethSent = 0, ethReceived = 0, totalGas = 0, normalSent = 0, normalRcv = 0;
+      let internalEthSent = 0, internalEthReceived = 0;
+      let failedNormal = 0, failedInternal = 0, failedToken = 0;
+
+      for (const tx of normalTxs) {
+        if (tx.isError === '1') { failedNormal++; continue; }
+        const val = parseInt(tx.value) / WEI;
+        const gas = (parseInt(tx.gasUsed || 0) * parseInt(tx.gasPrice || 0)) / WEI;
+        if (tx.from.toLowerCase() === addrLow) { ethSent += val; totalGas += gas; normalSent++; }
+        if (tx.to && tx.to.toLowerCase() === addrLow) { ethReceived += val; normalRcv++; }
+      }
+      for (const tx of internalTxs) {
+        if (tx.isError === '1' || tx.isError === 1) { failedInternal++; continue; }
+        const val = parseInt(tx.value) / WEI;
+        if (tx.from.toLowerCase() === addrLow) internalEthSent += val;
+        if (tx.to && tx.to.toLowerCase() === addrLow) internalEthReceived += val;
+      }
+      for (const tx of tokenTxs) {
+        if (tx.isError === '1' || tx.isError === 1) { failedToken++; }
+      }
+      const successTokens = tokenTxs.length - failedToken;
+      const totalFailed   = failedNormal;
+      const totalVolume   = ethSent;
+      const totalTx       = normalSent + normalRcv;
+      const periodText    = selectedDays === 365 ? 'last year' : `last ${selectedDays} days`;
+
+      document.getElementById('volEth').textContent      = totalVolume.toFixed(4) + ' ETH';
+      const volUsdEl = document.getElementById('volUsd');
+      if (volUsdEl) {
+        volUsdEl.textContent = ethPrice > 0
+          ? '≈ ' + (totalVolume * ethPrice).toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }) + ' USD'
+          : '';
+      }
+      document.getElementById('txCount').textContent      = totalTx.toLocaleString();
+      document.getElementById('gasFees').textContent      = totalGas.toFixed(4) + ' ETH';
+      document.getElementById('periodLabel').textContent  = periodText;
+      document.getElementById('volSent').textContent      = ethSent.toFixed(4) + ' ETH';
+      document.getElementById('volReceived').textContent  = ethReceived.toFixed(4) + ' ETH';
+      document.getElementById('gasTotal').textContent     = totalGas.toFixed(6) + ' ETH';
+      document.getElementById('internalEthSent').textContent = internalEthSent.toFixed(4) + ' ETH';
+      document.getElementById('txNormalSent').textContent = normalSent.toLocaleString();
+      document.getElementById('txNormalRcv').textContent  = normalRcv.toLocaleString();
+      document.getElementById('txInternal').textContent   = (internalTxs.length - failedInternal).toLocaleString();
+      document.getElementById('txTokens').textContent     = successTokens.toLocaleString();
+      document.getElementById('txFailed').textContent     = totalFailed.toLocaleString();
+      document.getElementById('txTotal').textContent      = totalTx.toLocaleString();
+
+      setProgress(100, 'Done!', '');
+      setTimeout(() => {
+        document.getElementById('loadingBar').classList.remove('visible');
+        const r = document.getElementById('results');
+        r.classList.remove('visible');
+        void r.offsetWidth;
+        r.classList.add('visible');
+        r.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 400);
+
+    } catch (err) {
+      document.getElementById('loadingBar').classList.remove('visible');
+      showError('Error: ' + (err.message || 'Please try again.'));
+      console.error(err);
+    }
+
+    btn.disabled = false;
+    btn.innerHTML = `<svg style="width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg> Check my volume`;
+  }
+
+  function toggleInfo() {
+    const box = document.getElementById('infoBox');
+    const btn = document.getElementById('infoToggle');
+    box.classList.toggle('visible');
+    btn.classList.toggle('open');
+  }
+
+  function copyTip() {
+    const addr = '0xDdA88b48eC478308daDC3A5E28c6f619183e797f';
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(addr).then(() => showCopied()).catch(() => fallbackCopy(addr));
+    } else {
+      fallbackCopy(addr);
+    }
+  }
+  function fallbackCopy(text) {
+    const el = document.createElement('textarea');
+    el.value = text;
+    el.style.position = 'fixed';
+    el.style.opacity = '0';
+    document.body.appendChild(el);
+    el.select();
+    document.execCommand('copy');
+    document.body.removeChild(el);
+    showCopied();
+  }
+  function showCopied() {
+    document.getElementById('tipHint').textContent = '✓ Copied to clipboard!';
+    document.getElementById('tipAddr').style.borderColor = 'var(--accent)';
+    setTimeout(() => {
+      document.getElementById('tipHint').textContent = 'click to copy · Abstract network';
+      document.getElementById('tipAddr').style.borderColor = '';
+    }, 2000);
+  }
+</script>
+</body>
+</html>
