@@ -614,8 +614,8 @@
   const PAGE     = 10000;
   const DELAY    = 220;
 
-  // Abstract L2 produces ~1 block per second (ZK rollup)
-  const BLOCK_TIME = 1;
+  // Abstract L2: ~250ms per block (measured on-chain)
+  const BLOCK_TIME = 0.25;
 
   let selectedDays = 30;
 
@@ -704,13 +704,12 @@
     return null;
   }
 
-  async function fetchAllByAction(address, action, startBlock, endBlock, label, onProgress) {
-    let all = [], curStart = startBlock, batch = 0;
+  async function fetchAllByAction(address, action, startBlock, endBlock, onProgress) {
+    let all = [], curStart = startBlock;
     while (curStart <= endBlock) {
-      batch++;
       if (onProgress) onProgress(all.length);
       const d = await apiCall({ module: 'account', action, address, startblock: curStart, endblock: endBlock, page: 1, offset: PAGE, sort: 'asc' });
-      await sleep(150);
+      await sleep(400); // stay under Etherscan 3 req/s rate limit
       const rows = Array.isArray(d.result) ? d.result : [];
       if (rows.length === 0) break;
       all = all.concat(rows);
@@ -738,15 +737,19 @@
       const nowTs    = Math.floor(Date.now() / 1000);
       const startTs  = nowTs - selectedDays * 86400;
 
-      setProgress(5, 'Finding block range for selected period…', '');
-      const [startBlock, endBlock] = await Promise.all([
-        getBlockByTimestamp(startTs, 'after'),
-        getBlockByTimestamp(nowTs,   'before')
-      ]);
-      await sleep(DELAY);
-      if (!startBlock || !endBlock) throw new Error('Could not determine block range. Please try again.');
+      // endBlock: RPC direct — no Etherscan quota used
+      const endBlock = await getCurrentBlock();
+      if (!endBlock) throw new Error('Could not connect to Abstract network. Please try again.');
 
-      setProgress(15, 'Block range confirmed — fetching all data in parallel…',
+      setProgress(5, 'Finding start block for selected period…', '');
+
+      // startBlock: one Etherscan call (RPC fallback if throttled)
+      const startBlock = await getBlockByTimestamp(startTs, 'after');
+      if (!startBlock) throw new Error('Could not determine block range. Please try again.');
+
+      await sleep(DELAY);
+
+      setProgress(15, 'Block range confirmed — fetching transactions…',
         `Blocks #${startBlock.toLocaleString()} → #${endBlock.toLocaleString()}`);
 
       let normalCount = 0, internalCount = 0, tokenCount = 0;
@@ -755,11 +758,20 @@
           `normal: ${normalCount.toLocaleString()} · internal: ${internalCount.toLocaleString()} · tokens: ${tokenCount.toLocaleString()}`;
       };
 
-      const [normalTxs, internalTxs, tokenTxs] = await Promise.all([
-        fetchAllByAction(addr, 'txlist',         startBlock, endBlock, 'normal txns',    c => { normalCount   = c; updateSub(); }),
-        fetchAllByAction(addr, 'txlistinternal', startBlock, endBlock, 'internal txns',  c => { internalCount = c; updateSub(); }),
-        fetchAllByAction(addr, 'tokentx',        startBlock, endBlock, 'token transfers',c => { tokenCount   = c; updateSub(); }),
-      ]);
+      // Sequential — avoids hitting the Etherscan 3 req/s rate limit
+      setProgress(30, 'Fetching normal transactions…', 'Please wait');
+      const normalTxs = await fetchAllByAction(addr, 'txlist', startBlock, endBlock,
+        c => { normalCount = c; updateSub(); });
+
+      await sleep(400);
+      setProgress(55, 'Fetching internal transactions…', '');
+      const internalTxs = await fetchAllByAction(addr, 'txlistinternal', startBlock, endBlock,
+        c => { internalCount = c; updateSub(); });
+
+      await sleep(400);
+      setProgress(75, 'Fetching token transfers…', '');
+      const tokenTxs = await fetchAllByAction(addr, 'tokentx', startBlock, endBlock,
+        c => { tokenCount = c; updateSub(); });
 
       let ethPrice = 0;
       try {
